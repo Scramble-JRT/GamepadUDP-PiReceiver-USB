@@ -87,7 +87,7 @@ Gate A P1 の模擬検証では、31件のテストが通過し、参照C++と1,
 | uart_transport 省略または "gpio" | 従来の uart_device、既定 /dev/ttyAMA0 | CIELO_USB_INPUT 0 |
 | uart_transport が "usb" | uart_device で指定した /dev/serial/by-id/usb-… の1台 | CIELO_USB_INPUT 1 |
 
-GPIO のひな形は [config.example.toml](config.example.toml)、USB のひな形は [config.usb.example.toml](config.usb.example.toml) です。新規セットアップで `config.local.toml` がない場合に限り、選んだひな形をその名前でコピーします。既存の設定は上書きしません。USB のひな形にある IP アドレスは文書用の例です。Pi と Sender の割り当て IP、有線インターフェース名、承認済みの検証機の正確な by-id パスをローカル設定に記入します。`config.local.toml` は Git 管理外とし、実機の識別情報は公開しません。
+GPIO のひな形は [config.example.toml](config.example.toml)、USB のひな形は [config.usb.example.toml](config.usb.example.toml) です。新規セットアップで `config.local.toml` がない場合に限り、選んだひな形をその名前でコピーします。既存の設定は上書きしません。USB のひな形は、[CoRE公式ガイド「練習で2台だけをつなぐ」](https://core.scramble-robot.org/core-robotkit-guide/network.html)の受信側設定に合わせています。直結時は Pi の有線インターフェースに `192.168.3.100/24` を設定し、送信側 M5 は `192.168.3.50/24`、送信相手は `192.168.3.100` にします。直結用の有線設定ではゲートウェイと DNS は不要です。サブネット等は OS 側の設定で、TOML を編集するだけでは Pi の IP は変わりません。共有 LAN では割り当てられたアドレスを使ってください。有線インターフェース名と承認済みの検証機の正確な by-id パスはローカル設定で指定します。`config.local.toml` は Git 管理外とし、実機の識別情報は公開しません。
 
 USBはLinuxのttyACMとcdc_acmに限定し、番号指定や他方式は拒否します。開く前後にリンク先とデバイスを照合し、fuser、pySerial排他、TIOCEXCLを使用します。他ユーザーの既存openや自動openの排除は別途管理者が確認してください。
 
