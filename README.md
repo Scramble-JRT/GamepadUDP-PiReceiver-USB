@@ -1,10 +1,10 @@
-# GamepadUDP-PiReceiver
+# GamepadUDP-PiReceiver-USB
 
 M5CoreS3 Sender の UDP v3 を Raspberry Pi 5 で受信し、ゲームパッドの状態をブラウザに表示します。既存の Mega 向け UART32 を生成し、普段の起動ではメモリへ模擬送信します。
 
 ## USBデバッグ候補の注意点（実機未確認）
 
-VS Code の「PiReceiver（USBデバッグ候補）」でターミナルを開いた場合、以下の cd は不要です。従来のReceiverと同じポートで並行起動しないでください。実機デバッグは監督が担当します。
+VS Code の「PiReceiver（USB候補）」でターミナルを開いた場合、以下の cd は不要です。従来のReceiverと同じポートで並行起動しないでください。実機デバッグは監督が担当します。
 
 - レビュー配布時の送信実装を維持しています。対象確認と排他は未解決です。USB機器の指定は uart_device だけです。別の機器台帳や自動探索はありません。uart_transport は通信方式の選択です。
 - 設定したby-idがttyACMとcdc_acmを指すこと、open前後のデバイス番号とinodeを検査します。指定先が意図したMegaか、正しいファームかは保証しません。誤ったCDC ACM機器でも開ける可能性があり、open後の検査ではresetを防げません。
@@ -17,7 +17,7 @@ VS Code の「PiReceiver（USBデバッグ候補）」でターミナルを開�
 Pi 上の VS Code ターミナルから起動します。
 
 ```sh
-cd GamepadUDP-PiReceiver-usb-debug
+cd /srv/GamepadUDP-PiReceiver-USB
 python3 -m gamepad_receiver --config config.loopback.toml
 ```
 
@@ -30,7 +30,7 @@ ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 PI_SSH_HOST
 UDP が来るまでは画面が `UDP WAIT` になります。入力を見たい場合は、Pi の別ターミナルから合成データを送ります。この例はローカル模擬専用です。
 
 ```sh
-cd GamepadUDP-PiReceiver-usb-debug
+cd /srv/GamepadUDP-PiReceiver-USB
 PYTHONPATH=.:tests python3 - <<'PY'
 import socket
 import time
@@ -63,7 +63,7 @@ Pi で停止するときは、受信機を起動したターミナルで **Ctrl+
 ## 有線で受信できないとき
 
 1. `LAN DOWN` なら Pi と Sender の有線接続、ケーブル、リンクランプを確認します。
-2. `UDP WAIT` または `SRC` が増えるときは、`NETWORK` と Sender の設定を確認します。練習用は Sender `192.168.3.50:5001` → Pi `192.168.3.100:5000` です。練習 LAN を設定済みの場合は `config.example.toml` を基に `config.local.toml` を用意し、`--config config.local.toml` を指定します。
+2. `UDP WAIT` または `SRC` が増えるときは、`NETWORK` と Sender の設定を確認します。Pi の受信先 IP・ポートと、Sender の送信元 IP・ポートを現地の割り当てと照合します。練習 LAN の設定は、下の「開発候補の送信先選択」に従って用意し、`--config config.local.toml` を指定します。
 3. `IN` が増え、`DEC` が増えない場合は、`REJ`、パッド種別、接続と endpoint を確認します。HID は M5 の PS4 仮定プロファイルです。
 4. 起動時に `Address already in use` と表示されたら、同じ受信機が別ターミナルで起動中か確認します。既存サービスの停止は担当者に確認してください。UART 送信エラーでは端末の TX カウンタを控えて担当者に知らせます。実 UART の接続と通電は担当者の承認を待ちます。
 
@@ -87,7 +87,9 @@ Gate A P1 の模擬検証では、31件のテストが通過し、参照C++と1,
 | uart_transport 省略または "gpio" | 従来の uart_device、既定 /dev/ttyAMA0 | CIELO_USB_INPUT 0 |
 | uart_transport が "usb" | uart_device で指定した /dev/serial/by-id/usb-… の1台 | CIELO_USB_INPUT 1 |
 
-config.example.toml をコピーし、USB選択時は末尾のコメント例を見て既存の2項目を置換します。実在する対象のby-id名を正確に指定します。USBはLinuxのttyACMとcdc_acmに限定し、番号指定や他方式は拒否します。開く前後にリンク先とデバイスを照合し、fuser、pySerial排他、TIOCEXCLを使用します。他ユーザーの既存openや自動openの排除は別途管理者が確認してください。
+GPIO のひな形は [config.example.toml](config.example.toml)、USB のひな形は [config.usb.example.toml](config.usb.example.toml) です。新規セットアップで `config.local.toml` がない場合に限り、選んだひな形をその名前でコピーします。既存の設定は上書きしません。USB のひな形は、[CoRE公式ガイド「練習で2台だけをつなぐ」](https://core.scramble-robot.org/core-robotkit-guide/network.html)の受信側設定に合わせています。直結時は Pi の有線インターフェースに `192.168.3.100/24` を設定し、送信側 M5 は `192.168.3.50/24`、送信相手は `192.168.3.100` にします。直結用の有線設定ではゲートウェイと DNS は不要です。サブネット等は OS 側の設定で、TOML を編集するだけでは Pi の IP は変わりません。共有 LAN では割り当てられたアドレスを使ってください。有線インターフェース名と承認済みの検証機の正確な by-id パスはローカル設定で指定します。`config.local.toml` は Git 管理外とし、実機の識別情報は公開しません。
+
+USBはLinuxのttyACMとcdc_acmに限定し、番号指定や他方式は拒否します。開く前後にリンク先とデバイスを照合し、fuser、pySerial排他、TIOCEXCLを使用します。他ユーザーの既存openや自動openの排除は別途管理者が確認してください。
 
 従来どおり --real-uart のない起動はメモリー送信だけです。実ポートには明示した有線設定ファイルと --real-uart の両方が必要です。実機は未検証です。別途判断があるまで実ポートを開かないでください。ポートを開くとMegaが再起動し、初期化中の入力が失われる可能性があります。
 
