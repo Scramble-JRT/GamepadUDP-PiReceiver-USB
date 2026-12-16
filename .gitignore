@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+*.zip
+*.log
+.env*
+config.local.toml
+reference/
+*.pdf
+*.hex
+*.elf
+build/

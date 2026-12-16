@@ -1,0 +1,16 @@
+# Practice LAN. Adapt only to the assigned addresses and wired interface.
+bind_ip = "192.168.3.100"
+bind_port = 5000
+peer_ip = "192.168.3.50"
+peer_port = 5001
+interface = "eth0"
+ack = true
+monitor_port = 8080
+# Default GPIO UART. Real I/O still requires --real-uart and a wired profile.
+uart_transport = "gpio"
+uart_device = "/dev/ttyAMA0"
+
+# USB: replace BOTH settings above (do not append duplicate keys).
+# uart_transport = "usb"
+# uart_device = "/dev/serial/by-id/usb-REPLACE_WITH_THE_EXACT_DEVICE_ID"
+# Mega CDC ACM only. Standard UART32 50 bytes, 250000 8N1, one way.

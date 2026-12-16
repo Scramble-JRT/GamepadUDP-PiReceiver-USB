@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GamepadUDP-PiReceiver</title>
+  <link rel="stylesheet" href="/monitor.css">
+  <script src="/monitor.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>GamepadUDP-PiReceiver</h1>
+    <div class="status">
+      <span id="lan">LAN —</span><span id="udp">UDP —</span>
+      <span id="pad">PAD —</span><span id="mode">—</span>
+    </div>
+    <p id="summary" class="mono">WAITING FOR MONITOR</p>
+    <p id="offline" role="status" hidden>MONITOR OFFLINE · Updates stopped</p>
+  </header>
+  <main>
+    <div class="input-grid">
+      <section aria-labelledby="buttons-title">
+        <h2 id="buttons-title">BUTTONS <small id="protocol"></small></h2>
+        <ul id="buttons" class="buttons"></ul>
+        <div id="axes" class="axes"></div>
+        <p id="counters" class="mono counters">—</p>
+      </section>
+      <div class="payload-grid">
+        <section aria-labelledby="raw-title">
+          <h2 id="raw-title">RAW</h2>
+          <p id="raw-meta" class="meta">—</p>
+          <p id="raw" class="hex">—</p>
+        </section>
+        <section aria-labelledby="user-title">
+          <h2 id="user-title">USER <small>32 bytes</small></h2>
+          <p id="user-meta" class="meta">—</p>
+          <p id="user" class="hex">—</p>
+        </section>
+      </div>
+    </div>
+    <div class="detail-grid">
+      <section aria-labelledby="network-title">
+        <h2 id="network-title">NETWORK</h2>
+        <dl id="network"></dl>
+      </section>
+      <section aria-labelledby="uart-title">
+        <h2 id="uart-title">UART</h2>
+        <dl id="uart"></dl>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

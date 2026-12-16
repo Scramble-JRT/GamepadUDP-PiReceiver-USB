@@ -1,0 +1,8 @@
+# Local simulation. No traffic leaves this Pi.
+bind_ip = "127.0.0.1"
+bind_port = 5000
+peer_ip = "127.0.0.1"
+peer_port = 5001
+interface = "lo"
+ack = true
+monitor_port = 8080

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GamepadUDP-PiReceiver (simulation)
+Comment=Start the loopback receiver in a terminal
+Path=/path/to/GamepadUDP-PiReceiver
+Exec=/usr/bin/python3 -m gamepad_receiver --config config.loopback.toml
+Terminal=true
+Categories=Utility;
