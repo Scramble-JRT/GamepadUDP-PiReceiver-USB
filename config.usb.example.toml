@@ -1,0 +1,15 @@
+# USB profile template. Copy to config.local.toml only for a new setup.
+# The IPs below are documentation examples, not the practice LAN.
+# Set the assigned Pi address, sender address, and wired interface locally.
+bind_ip = "192.0.2.100"
+bind_port = 5000
+peer_ip = "192.0.2.50"
+peer_port = 5001
+interface = "eth0"
+ack = true
+monitor_port = 8080
+
+uart_transport = "usb"
+# Replace the placeholder locally with the exact by-id path for the approved board.
+# Do not commit real device IDs or config.local.toml.
+uart_device = "/dev/serial/by-id/usb-REPLACE_WITH_THE_EXACT_DEVICE_ID"
