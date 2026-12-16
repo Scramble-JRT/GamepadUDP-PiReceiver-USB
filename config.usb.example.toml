@@ -1,9 +1,9 @@
 # USB profile template. Copy to config.local.toml only for a new setup.
-# The IPs below are documentation examples, not the practice LAN.
+# CoRE practice LAN: receiver side of the two-device direct connection.
 # Set the assigned Pi address, sender address, and wired interface locally.
-bind_ip = "192.0.2.100"
+bind_ip = "192.168.3.100"
 bind_port = 5000
-peer_ip = "192.0.2.50"
+peer_ip = "192.168.3.50"
 peer_port = 5001
 interface = "eth0"
 ack = true
