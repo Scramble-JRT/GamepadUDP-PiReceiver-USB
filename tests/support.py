@@ -63,6 +63,9 @@ def executable(mega):
     folder = Path(temporary.name)
     filename = CIELO if mega else M5
     archive = ROOT / filename
+    if not archive.is_file():
+        from unittest import SkipTest
+        raise SkipTest(f"external reference archive missing: {filename}")
     if hashlib.sha256(archive.read_bytes()).hexdigest() != HASHES[filename]:
         raise ValueError(f"unverified input: {archive}")
     headers = {"GamepadUartFrame.h"}

@@ -9,9 +9,9 @@ from pathlib import Path
 
 @dataclass(frozen=True, slots=True)
 class Config:
-    bind_ip: str = "192.168.3.100"
+    bind_ip: str = "192.0.2.100"
     bind_port: int = 5000
-    peer_ip: str = "192.168.3.50"
+    peer_ip: str = "192.0.2.50"
     peer_port: int = 5001
     interface: str = "eth0"
     ack: bool = True

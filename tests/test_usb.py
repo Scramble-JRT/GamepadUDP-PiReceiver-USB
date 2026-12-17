@@ -23,8 +23,10 @@ KEY = Frame(0, True, True, True, Controls(64, (0, 128, 255, 1, 2, 3)), bytes(ran
 
 
 @contextmanager
-def port(targets=(TARGET, TARGET), busy=1):
+def port(targets=(TARGET, TARGET), busy=1, transport_only=False):
     with ExitStack() as s:
+        if transport_only:  # Test raw wire encoding / syscall faults after permission.
+            s.enter_context(patch.object(UsbSink, "before_write", return_value=None))
         s.enter_context(patch.object(UsbSink, "_target", side_effect=targets))
         fake_os = s.enter_context(patch(MOD+"os"))
         fake_os.access.return_value = True
@@ -83,7 +85,7 @@ class UsbTests(unittest.TestCase):
                 UsbSink._target(Path(ID))
 
     def test_usb_wire_and_exclusive(self):
-        with patch("gamepad_receiver.__main__.SerialSink") as gpio, port() as (s,op,d,io,w):
+        with patch("gamepad_receiver.__main__.SerialSink") as gpio, port(transport_only=True) as (s,op,d,io,w):
             tx = make_transmitter(USB, True, s)
             op.assert_called_once_with(NODE, baudrate=250000, bytesize=8, parity="N",
                                       stopbits=1, timeout=0, write_timeout=0, exclusive=True,
@@ -115,7 +117,7 @@ class UsbTests(unittest.TestCase):
 
     def test_fault_is_terminal_without_delimiter_or_replay(self):
         for fault in ("pending", "queue-error", 0, 49, BlockingIOError(), OSError("gone")):
-            with self.subTest(fault=fault), port() as (s,op,d,io,w):
+            with self.subTest(fault=fault), port(transport_only=True) as (s,op,d,io,w):
                 tx = make_transmitter(USB, True, s)
                 if fault=="pending":
                     d.out_waiting=1
@@ -145,29 +147,25 @@ class UsbTests(unittest.TestCase):
                 if w.called: w.assert_called_once_with(123, encode(KEY))
                 op.assert_called_once()
 
-    def test_service_restart_needs_new_input(self):
-        for i in range(2):
+    def test_service_restart_locked_even_with_input(self):
+        for with_input in (True, False):
             with port() as (s,op,d,io,w):
-                tx=make_transmitter(USB,True,s)
-                tx.clock=lambda:10000000
-                svc=Service(USB,Mock(),tx,link=lambda:True,clock=tx.clock)
-                if i==0:
+                tx = make_transmitter(USB,True,s)
+                tx.clock = lambda:10000000
+                svc = Service(USB,Mock(),tx,link=lambda:True,clock=tx.clock)
+                if with_input:
                     from gamepad_receiver.packet import parse
                     svc.state.accept(parse(packet(raw=xinput(high=0x40))),10)
+                with self.assertRaisesRegex(TxFault,"locked"):
                     svc._send()
-                    self.assertEqual(w.call_args.args[1],encode(Frame(0,True,True,False,Controls(64))))
-                    w.side_effect=OSError("disconnect")
-                    with self.assertRaises(TxFault): svc._send()
-                else:
-                    svc._send()
-                    w.assert_called_once_with(123,encode(Frame()))
+                w.assert_not_called()
 
     def test_full_wire_vector_set(self):
         from test_cpp import ReferenceTests
         def emit(frame):
             tx.send(lambda t: frame)
             return w.call_args.args[1]
-        with port() as (s,op,d,io,w):
+        with port(transport_only=True) as (s,op,d,io,w):
             tx=make_transmitter(USB, True, s)
             with patch("test_cpp.encode", side_effect=emit):
                 ReferenceTests("test_frames_against_cpp").test_frames_against_cpp()

@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from benchmark import requirements
+from benchmark import requirements, candidate_checks
 
 
 class BenchmarkRequirementsTests(unittest.TestCase):
@@ -16,6 +16,14 @@ class BenchmarkRequirementsTests(unittest.TestCase):
             "http_round_trip": {"count": 600}, "http_poll_interval": {"count": 599},
             "http_poll_errors": [],
         }
+
+    def test_candidate_observes_skip_and_keeps_faults(self):
+        data = self.result | {"tx_skip": 1}
+        self.assertTrue(all(candidate_checks(data, 30).values()))
+        for key in ("tx_errors", "uart_gap", "kernel_drop", "queue_events", "queue_drop"):
+            self.assertFalse(all(candidate_checks(data | {key: 1}, 30).values()))
+        del data["tx_skip"]
+        self.assertFalse(all(candidate_checks(data, 30).values()))
 
     def test_exact_limits_pass_and_overages_fail(self):
         self.assertTrue(all(requirements(self.result, 30).values()))

@@ -95,6 +95,13 @@ class SerialSink:
 class UsbSink(SerialSink):
     """One configured Mega CDC ACM port. Never scan or fall back to GPIO."""
 
+    def before_write(self):
+        raise TxFault("USB output locked: no active session")
+
+    def write(self, data):
+        self.before_write()
+        return super().write(data)
+
     @staticmethod
     def _target(alias):
         node = alias.resolve(strict=True)

@@ -83,8 +83,13 @@ class Service:
         state.update(network=self.network, uart=self.tx.snapshot(frame),
                      recovery={"state": recovery, "reason": self.recovery_reason},
                      sample_monotonic_ms=now / 1e6)
+        state["uart"]["tx_enabled"] = False
+        self._output_status(state)
         # Replace the whole snapshot. The HTTP thread only serializes completed snapshots.
         self.snapshot = state
+
+    def _output_status(self, state):
+        state["communication"] = {"state": "送信停止", "reason": "表示専用"}
 
     def _update_link(self, now):
         up = self.link()
@@ -160,6 +165,9 @@ class Service:
         counts["rx_latency_max_us"] = max(counts["rx_latency_max_us"], latency // 1000)
         return (before + now) // 2 - latency
 
+    def _accept(self, packet, arrival):
+        return self.state.accept(packet, arrival // 1_000_000)
+
     def _drain(self):
         replies = []
         for _ in range(MAX_BATCH):
@@ -194,7 +202,7 @@ class Service:
                 self._backlog()
                 counts["queue_drop"] += 1
                 continue
-            if self.state.accept(packet, accepted_at) and packet.type == "status" and self.config.ack:
+            if self._accept(packet, arrival) and packet.type == "status" and self.config.ack:
                 replies.append(ack(packet))
         else:
             self._backlog()

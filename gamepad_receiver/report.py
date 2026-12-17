@@ -22,7 +22,7 @@ def _axis(value, invert):
     return 128 - (-value * 128 // 32768) if value < 0 else 128 + value * 127 // 32767
 
 
-def _xinput(raw):
+def xinput_fields(raw):
     if not 14 <= len(raw) <= 32:
         return None
     for offset in range(min(3, len(raw) - 13)):
@@ -30,7 +30,14 @@ def _xinput(raw):
             break
     else:
         return None
-    low, high, lt, rt, lx, ly, rx, ry = struct.unpack_from("<BBBBhhhh", raw, offset + 2)
+    return struct.unpack_from("<BBBBhhhh", raw, offset + 2)
+
+
+def _xinput(raw):
+    fields = xinput_fields(raw)
+    if fields is None:
+        return None
+    low, high, lt, rt, lx, ly, rx, ry = fields
     button_states = (low & 0x20, low & 0x10, high & 0x40, high & 0x10,
                      high & 0x20, high & 0x80, high & 0x04, False,
                      high & 1, high & 2, lt, rt, low & 0x40, low & 0x80)

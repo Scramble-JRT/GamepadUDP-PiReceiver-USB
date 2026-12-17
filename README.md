@@ -2,22 +2,75 @@
 
 M5CoreS3 Sender の UDP v3 を Raspberry Pi 5 で受信し、ゲームパッドの状態をブラウザに表示します。既存の Mega 向け UART32 を生成し、普段の起動ではメモリへ模擬送信します。
 
-## USBデバッグ候補の注意点（実機未確認）
+## rc5 通信処理のワークスペース統合版
 
-VS Code の「PiReceiver（USBデバッグ候補）」でターミナルを開いた場合、以下の cd は不要です。従来のReceiverと同じポートで並行起動しないでください。実機デバッグは監督が担当します。
+Linux、Python 3.11以上。レビュー済みrc5の通信処理とテストを反映しました。配布ZIPは別に固定されています。実機確認には承認済みの固定成果物を用い、ここでの編集やビルドで差し替えないでください。練習・大会で動作を切り替えません。運転許可や非常停止を扱いません。
 
-- レビュー配布時の送信実装を維持しています。対象確認と排他は未解決です。USB機器の指定は uart_device だけです。別の機器台帳や自動探索はありません。uart_transport は通信方式の選択です。
+## 既定の表示・開発用起動
+
+    python3 -B -m gamepad_receiver
+
+MemorySinkのみ。既定は127.0.0.1のUDP 5000、送信元は同一ホストの5001、ACK無効。監視は http://127.0.0.1:8080/ 。停止はSIGTERMまたはCtrl+C。画面、stdin、SSH、Wi-Fiがなくても動作する。ブラウザを閉じても停止しない。
+
+設定形式は全モード共通のTOML。--config 省略で上記の既定値。config.example.toml は文書用アドレス、config.usb.example.toml は書式参照用。config.loopback.toml は従来表示試験用でACK有効。疑似端末では設定を省略するか、ループバック設定のコピーで ack=false を指定する。旧 --real-uart は拒否する。設定ファイルだけで実ポートを開かない。
+
+## 設定と承認
+
+config.local.toml は現地管理のファイルです。自動読込はありません。ACK有効の設定は実USB用の起動条件を満たしません。中立通信の確認には config.usb.example.toml を基に、非公開の別設定で ack=false と確認済みの対象機器を指定します。現地設定や機器IDはコミットしません。
+
 - 設定したby-idがttyACMとcdc_acmを指すこと、open前後のデバイス番号とinodeを検査します。指定先が意図したMegaか、正しいファームかは保証しません。誤ったCDC ACM機器でも開ける可能性があり、open後の検査ではresetを防げません。
 - 一般ユーザーのfuserは全利用者の占有を見通せない場合があります。確認からopenまでの競合と既存のopenは、排他設定だけでは排除できません。監督による対象と専有の確認が必要です。
-- Pi側の全長書込み成功はArduino受理の証明になりません。片方向のため受理はUNKNOWNです。実ポート、実受理、切断復帰、動力運転は未検証です。
-- 参照ZIPを含めていません。末尾の全試験には参照資料が別途必要です。認証情報、現場設定、過去ログも同梱しません。
+
+Mega Bの書き込みと中立通信は別々の明示承認が必要です。以下はオプションの説明です。現地試験時は手順票に従い、独立した起動から5秒の上限、終了猶予1秒、現地停止担当を確保します。HTTPは補助記録のみです。
+
+## 受信専用検証の範囲
+
+物理USBは別承認後のみ。対応する受信専用機器とポート専有を確認し、機構・動力・外部電源を物理的に切り離し、非常停止を維持する。USBを開くだけでリセットされ得る。config.usb.example.toml のコピーに検証したCDC ACMのby-id、有線インターフェース、送信元と宛先を指定し、ack=false とする。pySerial 3.5とfuserが必要。指定した有線設定に加え次の3オプションを全て要求する。
+
+    python3 -B -m gamepad_receiver --config /path/to/private.toml --real-usb --ready-protocol arduino-v1 --verify-neutral
+
+このモードでは受信先の準備と中立を確認すると自動送信を開始する。運転許可の機能は持たない。停止まで毎回XInputの厳密な中立を要求し、ボタン、軸の微小変位、トリガー、USER有効を検出すればその入力を送らず停止し、停止理由を標準エラーと監視画面に残す。終了時の自動集計や件数・総時間による打切りはない。受信先が通知以外のログや集計を返すと停止する。正常停止はSIGTERMまたはCtrl+C。
+
+## 無端末のArduinoReady試験
+
+pySerial 3.5を使用。模擬先が os.openpty() で専用の master, slave を作成し、subprocess.Popen の pass_fds=(slave,) で子に継承する。Nは継承したslaveの番号（3以上）。子の起動を確認してからmasterで通知し、出力を観測する。既存の端末を流用しない。
+
+    python3 -B -m gamepad_receiver --arduino-pty-fd N --verify-neutral
+
+疑似端末だけで従来の操作値転送を調べる場合は --verify-neutral を省略する。
+
+stdinを閉じて起動する模擬先を含む実行例は tests/test_arduino.py に収録。
+
+    PYTHONPATH=.:tests python3 -B -m unittest test_arduino.ArduinoTests.test_no_stdin_http_lifecycle
+
+1. 同一接続で ASCII の `ArduinoReady 1\r\n` を1回だけ待つ。末尾は実バイト0D 0A。通知は受信処理の準備を示す。本人性、フレーム受理、運転許可を証明しない。通知待ち10秒、通知後の中立待ち10秒は終了期限。時間経過で送信しない。余分なデータや再通知でも停止する。
+2. 通知の完全一致まではUDPソケットを作らない。通知後に新規bindし、完了時点以前の入力と時刻不明の入力を拒否する。bind競合、初回を含むカーネルの受信欠落や送信元の欠落カウンター非ゼロでも停止する。Linuxの受信時刻と同じ実時間で境界を比較し、経過時間は単調時計CLOCK_BOOTTIMEに換算。送信元・時刻・連番・復号・32 ms未満の滞留を確認。キューの空きは不要。
+3. 新着の有効中立を最初に送る。ボタン0、軸128、トリガー0、USER無効。XInputでは丸め前の軸も0を要求する。操作値転送の模擬モードに限り中立まで待機し、開始後のSTARTとBACKを通常のボタンとして転送する。旧 --bench-pty-fd はrc2専用の独立した模擬試験。
+4. 最新の未送信入力だけを使い、目標は8 ms。完了から次の期限を計算し追い付きを行わない。最後の有効な操縦入力から100 ms以上で停止。statusでは延長しない。送信間隔監視100 msも維持。切断、部分write、例外、終了要求で追送しない。
+5. 異常時は開いたUDPとシリアルを閉じ、停止時のスナップショットだけをHTTPで保持。SIGTERMでプロセスを終了（異常終了コード1）。正常停止は0。自動再接続なし。再開には新しいセッションで通知、新規bindと新着中立が再度必要。
+
+## /state.json
+
+既存キーは維持。以下は追加項目と関連項目の抜粋。
+
+```json
+{"communication":{"state":"準備待ち","reason":"新着中立待ち"},"uart":{"tx_enabled":false,"ok":0,"skip":0}}
+```
+
+|state|reason の例|
+|---|---|
+|準備待ち|通知待ち、新着中立待ち|
+|通信中|全長write成功|
+|送信停止|input expired、終了要求、表示専用、その他の停止理由|
+
+ArduinoReady経路の network.udp_bound はポートの使用状態。receiver は neutral_only、kernel_drop と観測済みの ready_ns、bound_ns、first_rx_ns（単調時計、ns）を示す。通信中は最初の全長write成功後。運転許可や受信側の受理を示さない。LIVEやcontrols_validだけで送信可能とは判定しない。pi_writesはPi側の全長write、mega_acceptedは不明。停止後の表示は最終値。旧rc2試験経路では従来のuart・recoveryを使う。UI描画は変更していない。
 
 ## ケーブルをつながずに試す
 
 Pi 上の VS Code ターミナルから起動します。
 
 ```sh
-cd GamepadUDP-PiReceiver-usb-debug
+cd /srv/GamepadUDP-PiReceiver-USB
 python3 -m gamepad_receiver --config config.loopback.toml
 ```
 
@@ -30,7 +83,7 @@ ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 PI_SSH_HOST
 UDP が来るまでは画面が `UDP WAIT` になります。入力を見たい場合は、Pi の別ターミナルから合成データを送ります。この例はローカル模擬専用です。
 
 ```sh
-cd GamepadUDP-PiReceiver-usb-debug
+cd /srv/GamepadUDP-PiReceiver-USB
 PYTHONPATH=.:tests python3 - <<'PY'
 import socket
 import time
@@ -63,34 +116,16 @@ Pi で停止するときは、受信機を起動したターミナルで **Ctrl+
 ## 有線で受信できないとき
 
 1. `LAN DOWN` なら Pi と Sender の有線接続、ケーブル、リンクランプを確認します。
-2. `UDP WAIT` または `SRC` が増えるときは、`NETWORK` と Sender の設定を確認します。練習用は Sender `192.168.3.50:5001` → Pi `192.168.3.100:5000` です。練習 LAN を設定済みの場合は `config.example.toml` を基に `config.local.toml` を用意し、`--config config.local.toml` を指定します。
+2. UDP WAIT や SRC が増えるときは、送信元と受信先、ポート、インターフェースを確認します。サンプルのアドレスは文書用です。
 3. `IN` が増え、`DEC` が増えない場合は、`REJ`、パッド種別、接続と endpoint を確認します。HID は M5 の PS4 仮定プロファイルです。
 4. 起動時に `Address already in use` と表示されたら、同じ受信機が別ターミナルで起動中か確認します。既存サービスの停止は担当者に確認してください。UART 送信エラーでは端末の TX カウンタを控えて担当者に知らせます。実 UART の接続と通電は担当者の承認を待ちます。
 
-## 開発と引き継ぎ
+## 回帰試験
 
-```sh
-python3 -m unittest discover -s tests -v
-PYTHONPATH=. python3 tests/benchmark.py --seconds 30
-```
+    python3 -B -m unittest discover -s tests -v
+    PYTHONPATH=. python3 -B tests/benchmark.py --seconds 30
+    PYTHONPATH=.:tests python3 -B tests/browser/check.py --output /path/to/new-directory
 
-C++ 互換試験には、権利者から入手した M5 Receiver と Cielo2026 の参照 ZIP をリポジトリのルートに配置してください。ファイル名と SHA-256 は [参照ソース](docs/REFERENCES.md) に記載しています。
+既存C++照合にはg++と tests/support.py のハッシュに一致する外部ZIP 2件が必要。展開先直下に別途用意し、不足時のスキップは合格に含めない。ブラウザ試験にはChromiumとwebsocketsが必要。
 
-Gate A P1 の模擬検証では、31件のテストが通過し、参照C++と1,248件のUARTフレームが一致しました。実UART、物理波形、Megaでの受信と機械の復帰動作は現地の検証対象です。
-
-## 開発候補の送信先選択
-
-標準UART32を1フレーム50バイト、250000 bps、8N1で片方向送信します。MemberKitの外枠は付けません。Pi Receiverだけがポートを開き、UIは既存の /state.json を読みます。両ポート同時送信、探索、自動切替、USB返信待ちはありません。
-
-| 設定 | 送信先 | Arduino側 |
-|---|---|---|
-| uart_transport 省略または "gpio" | 従来の uart_device、既定 /dev/ttyAMA0 | CIELO_USB_INPUT 0 |
-| uart_transport が "usb" | uart_device で指定した /dev/serial/by-id/usb-… の1台 | CIELO_USB_INPUT 1 |
-
-config.example.toml をコピーし、USB選択時は末尾のコメント例を見て既存の2項目を置換します。実在する対象のby-id名を正確に指定します。USBはLinuxのttyACMとcdc_acmに限定し、番号指定や他方式は拒否します。開く前後にリンク先とデバイスを照合し、fuser、pySerial排他、TIOCEXCLを使用します。他ユーザーの既存openや自動openの排除は別途管理者が確認してください。
-
-従来どおり --real-uart のない起動はメモリー送信だけです。実ポートには明示した有線設定ファイルと --real-uart の両方が必要です。実機は未検証です。別途判断があるまで実ポートを開かないでください。ポートを開くとMegaが再起動し、初期化中の入力が失われる可能性があります。
-
-USBモードは REAL USB。uart.ok と uart.pi_writes はPiが全長を書き込んだ回数です。uart.mega_accepted は null、終了ログでは UNKNOWN です。UDPのstatus ACKはMegaの受理確認ではありません。保留バイト、部分書込み、EAGAIN、切断などでは送信失敗を報告し、出力キューの破棄を試み、ポートを閉じて終了します。終端の追送や自動再試行はありません。再起動時は新しい受信状態から始まります。すでに下流へ渡ったバイトの撤回や旧断片の消去は保証できません。
-
-切り戻す際は起動中の候補を終了し、元の設定コピーで gpio と元のuart_deviceを使います。ArduinoのSerial1選択も確認してください。変更前のアプリ一式は原本に残しています。
+外部ZIPの識別情報は [参照ソース](docs/REFERENCES.md) を参照してください。現地の作業ツリーに外部ZIPを追加せず、同じソースとテストの作業コピーで照合することもできます。
